@@ -223,7 +223,15 @@ def get_promotions() -> List[PromotionGame]:
 
     promotions: List[PromotionGame] = []
 
-    resp = httpx.get(URL_PROMOTIONS, params={"local": "zh-CN"})
+    # Filter promotions to the active account's store region so we never try to
+    # claim a game that is not sellable/claimable there (e.g. Skull and Bones is
+    # unavailable in mainland China). Empty country keeps the global behaviour.
+    country = (getattr(settings, "EPIC_COUNTRY", "") or "").strip().upper()
+    params = {"locale": "en-US"}
+    if country:
+        params["country"] = country
+        logger.info(f"Fetching promotions filtered for region={country}")
+    resp = httpx.get(URL_PROMOTIONS, params=params)
 
     try:
         data = resp.json()
