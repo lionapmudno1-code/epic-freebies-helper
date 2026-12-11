@@ -182,7 +182,7 @@ async def execute_multiple_accounts(
     rate_limited_accounts: list[str] = []
     failed_accounts: list[str] = []
 
-    for index, (email, password) in enumerate(accounts, 1):
+    for index, (email, password, country) in enumerate(accounts, 1):
         masked_email = mask_email(email)
         logger.info("=" * 60)
         logger.info("Processing account {}/{}: {}", index, total, masked_email)
@@ -190,7 +190,7 @@ async def execute_multiple_accounts(
 
         try:
             # Swap active credentials so user_data_dir and login use this account.
-            swap_account(email, password)
+            swap_account(email, password, country)
             outcome = await execute_browser_tasks_with_notification(
                 headless=headless, account_label=masked_email
             )
