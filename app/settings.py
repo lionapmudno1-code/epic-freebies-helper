@@ -88,8 +88,11 @@ class EpicSettings(AgentConfig):
     )
 
     EPIC_ACCOUNTS: SecretStr | None = Field(
-        default=None, description="Optional multiline email:password account list"
+        default=None, description="Optional multiline email:password[:country] account list"
     )
+    # Per-account region code (e.g. CN, TR, US) used to filter promotions to those
+    # actually available in that store region. Empty = no region filtering.
+    EPIC_COUNTRY: str = Field(default="", description="2-letter country code for region-filtered promotions")
     EPIC_EMAIL: str = Field(default_factory=lambda: _env("EPIC_EMAIL", ""))
     EPIC_PASSWORD: SecretStr = Field(default_factory=lambda: _env("EPIC_PASSWORD", ""))
     DISABLE_BEZIER_TRAJECTORY: bool = Field(default=False)
