@@ -3,7 +3,7 @@
 Multi-account support for Epic Games freebies helper.
 
 Supports two input formats:
-  1. EPIC_ACCOUNTS: multiline env var, one "email:password" per line (optional)
+  1. EPIC_ACCOUNTS: multiline env var, one "email:password[:country]" per line (optional)
   2. EPIC_EMAIL + EPIC_PASSWORD: single-account path (default / fallback)
 """
 
@@ -46,14 +46,18 @@ def is_valid_email(email: str) -> bool:
     return True
 
 
-def parse_multi_accounts(raw: str) -> tuple[list[tuple[str, str]], list[int]]:
+def parse_multi_accounts(raw: str) -> tuple[list[tuple[str, str, str]], list[int]]:
     """
     Parse multiline EPIC_ACCOUNTS content.
 
+    Each line is "email:password" or "email:password:country" where country is
+    an optional 2-letter region code (e.g. CN, TR) used to filter promotions to
+    those available in that Epic store region.
+
     Returns:
-        (valid accounts, invalid 1-based line numbers)
+        (valid accounts as (email, password, country), invalid 1-based line numbers)
     """
-    accounts: list[tuple[str, str]] = []
+    accounts: list[tuple[str, str, str]] = []
     invalid_lines: list[int] = []
 
     for line_number, raw_line in enumerate(raw.splitlines(), 1):
@@ -61,19 +65,26 @@ def parse_multi_accounts(raw: str) -> tuple[list[tuple[str, str]], list[int]]:
         if not line:
             continue
 
-        if ":" not in line:
+        parts = line.split(":")
+        if len(parts) < 2:
             invalid_lines.append(line_number)
             continue
 
-        email, password = line.split(":", 1)
-        email = email.strip()
-        password = password.strip()
+        email = parts[0].strip()
+        # Country is optional and only recognized when the last segment is exactly
+        # two letters (so passwords containing ':' keep working).
+        country = ""
+        if len(parts) >= 3 and len(parts[-1].strip()) == 2 and parts[-1].strip().isalpha():
+            country = parts[-1].strip().upper()
+            password = ":".join(parts[1:-1]).strip()
+        else:
+            password = ":".join(parts[1:]).strip()
 
         if not is_valid_email(email) or not password:
             invalid_lines.append(line_number)
             continue
 
-        accounts.append((email, password))
+        accounts.append((email, password, country))
 
     return accounts, invalid_lines
 
@@ -99,7 +110,7 @@ def parse_accounts() -> List[Tuple[str, str]]:
         accounts, invalid_lines = parse_multi_accounts(raw)
         if accounts and not invalid_lines:
             logger.info("Parsed {} account(s) from EPIC_ACCOUNTS", len(accounts))
-            return accounts
+            return [(email, password) for email, password, _ in accounts]
         if accounts and invalid_lines:
             # Callers that still use this helper should not silently drop lines.
             raise RuntimeError(
@@ -120,11 +131,12 @@ def parse_accounts() -> List[Tuple[str, str]]:
     return []
 
 
-def swap_account(email: str, password: str) -> None:
-    """Swap the active account credentials on the global settings object."""
+def swap_account(email: str, password: str, country: str = "") -> None:
+    """Swap the active account credentials and region on the global settings object."""
     from settings import settings
 
     settings.EPIC_EMAIL = email
     settings.EPIC_PASSWORD = SecretStr(password)
+    settings.EPIC_COUNTRY = country
 
-    logger.info("Switched to account: {}", mask_email(email))
+    logger.info("Switched to account: {} | region={}", mask_email(email), country or "global")
