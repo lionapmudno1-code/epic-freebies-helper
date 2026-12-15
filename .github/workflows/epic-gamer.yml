@@ -18,11 +18,16 @@ concurrency:
   group: epic-freebies-${{ github.repository }}
   cancel-in-progress: false
 
+# All run: steps use bash syntax (grep / echo >> / uv); force Git Bash on Windows.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   epic-gamer:
-    # Pin Ubuntu 24.04 because ubuntu-latest migrated to 26.04, which Playwright 1.53
-    # Firefox does not support (see issues #39 / #42).
-    runs-on: ubuntu-24.04
+    # Self-hosted Windows runner: residential IP + persistent app/volumes profile,
+    # avoids GitHub-hosted shared egress IP triggering hard hCaptcha challenges.
+    runs-on: [self-hosted, Windows, X64, epic-selfhosted]
     # A single account run can take 15-20 minutes. Multi-account runs are
     # sequential, so scale the timeout with the number of accounts by setting
     # a repository variable JOB_TIMEOUT_MINUTES (Settings -> Secrets and
@@ -43,11 +48,6 @@ jobs:
 
       - name: Set up Python
         run: uv python install 3.12
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb libxml2-dev libxslt-dev
 
       - name: Install dependencies
         run: uv sync
@@ -95,7 +95,7 @@ jobs:
           SPATIAL_PATH_REASONER_MODEL: ${{ vars.SPATIAL_PATH_REASONER_MODEL || secrets.SPATIAL_PATH_REASONER_MODEL }}
           BROWSER_BACKEND: auto
           BROWSER_PROXY: ${{ secrets.BROWSER_PROXY }}
-          HEADLESS: virtual
+          HEADLESS: true
           DISABLE_BEZIER_TRAJECTORY: false
           # 在 Actions 中我们依靠 GitHub 的 cron 触发，所以关闭内部调度器
           ENABLE_APSCHEDULER: false
@@ -108,8 +108,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONPATH: app
         run: |
-          echo "🚀 启动定时领取任务（支持 Gemini/AiHubMix/GLM）..."
-          xvfb-run --auto-servernum --server-num=1 --server-args='-screen 0, 1920x1080x24' uv run app/deploy.py
+          echo "Starting claim job (Windows self-hosted runner / headless)..."
+          uv run app/deploy.py
 
       - name: Write success summary
         if: success()
