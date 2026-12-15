@@ -41,6 +41,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
+      - name: Restore persistent browser profile
+        run: |
+          STATE='/d/Workbuddy/Games/.workbuddy/epic-state/volumes/user_data'
+          if [ -d "$STATE" ] && [ -n "$(ls -A "$STATE" 2>/dev/null)" ]; then
+            mkdir -p app/volumes/user_data
+            cp -a "$STATE/." app/volumes/user_data/
+            echo "Restored persistent browser profile from self-hosted state dir"
+          else
+            echo "No persistent profile yet (first run on self-hosted runner)"
+          fi
+
       - name: Install uv
         uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
         with:
@@ -209,6 +220,16 @@ jobs:
               grep -E '\| ERROR\s+\|' app/volumes/logs/error.log | tail -n 8 || tail -n 8 app/volumes/logs/error.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save persistent browser profile
+        if: always()
+        run: |
+          STATE='/d/Workbuddy/Games/.workbuddy/epic-state/volumes/user_data'
+          mkdir -p "$STATE"
+          if [ -d app/volumes/user_data ]; then
+            cp -a app/volumes/user_data/. "$STATE/"
+            echo "Saved persistent browser profile"
           fi
 
       - name: Upload runtime artifacts
